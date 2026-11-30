@@ -287,19 +287,9 @@ bool VulkanTracer::initialize() {
 }
 
 bool VulkanTracer::createBuffers(std::size_t maxRays) {
-    const VkBufferUsageFlags device = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                                      VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                                      VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    const VkBufferUsageFlags staging = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                                       VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                                       VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    const VkDeviceSize rayBytes = static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuRay);
-    const VkDeviceSize hitBytes = static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuHit);
-    if (createBuffer(rayBytes, device, false, rays_) != Status::ok ||
-        createBuffer(hitBytes, device, false, hits_) != Status::ok ||
-        createBuffer(rayBytes, staging, true, rayStaging_) != Status::ok ||
-        createBuffer(hitBytes, staging, true, hitStaging_) != Status::ok) {
+    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+    if (createBuffer(static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuRay), usage, true, rays_) != Status::ok ||
+        createBuffer(static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuHit), usage, true, hits_) != Status::ok) {
         return false;
     }
     capacity_ = maxRays;
@@ -318,10 +308,9 @@ Status VulkanTracer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, b
 
     VkMemoryRequirements requirements{};
     vkGetBufferMemoryRequirements(device_, out.handle, &requirements);
-    VkMemoryPropertyFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-    if (hostVisible) {
-        flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    }
+    const VkMemoryPropertyFlags flags = hostVisible
+                                            ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+                                            : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     const std::uint32_t type = findMemoryType(physical_, requirements.memoryTypeBits, flags);
     if (type == UINT32_MAX) {
         return Status::outOfMemory;
@@ -408,8 +397,6 @@ void VulkanTracer::shutdown() {
     }
     destroyBuffer(rays_);
     destroyBuffer(hits_);
-    destroyBuffer(rayStaging_);
-    destroyBuffer(hitStaging_);
     destroyBuffer(vertices_);
     destroyBuffer(indices_);
     destroyBuffer(scratch_);

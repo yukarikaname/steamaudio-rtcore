@@ -249,8 +249,6 @@ Status VulkanTracer::ensureCapacity(std::size_t count) {
     }
     destroyBuffer(rays_);
     destroyBuffer(hits_);
-    destroyBuffer(rayStaging_);
-    destroyBuffer(hitStaging_);
     capacity_ = std::max<std::size_t>(count, capacity_ * 2);
     if (createBuffers(capacity_)) {
         return Status::ok;
@@ -266,33 +264,24 @@ Status VulkanTracer::trace(const Ray* rays, const float* minDistances, const flo
         return status;
     }
 
-    if (!rayStaging_.mapped || !hitStaging_.mapped) {
+    if (!rays_.mapped || !hits_.mapped) {
         return Status::deviceError;
     }
 
-    auto* gpuRays = static_cast<VulkanGpuRay*>(rayStaging_.mapped);
-    auto* gpuHits = static_cast<VulkanGpuHit*>(hitStaging_.mapped);
+    auto* gpuRays = static_cast<VulkanGpuRay*>(rays_.mapped);
+    auto* gpuHits = static_cast<VulkanGpuHit*>(hits_.mapped);
     for (std::size_t i = 0; i < count; ++i) {
         gpuRays[i] = {rays[i].origin.x, rays[i].origin.y, rays[i].origin.z, minDistances[i],
                       rays[i].direction.x, rays[i].direction.y, rays[i].direction.z, maxDistances[i]};
         gpuHits[i] = {std::numeric_limits<float>::infinity(), 0xFFFFFFFFu, 0.0f, 0.0f};
     }
 
-    const VkBufferCopy rayCopy{0, 0, static_cast<VkDeviceSize>(count) * sizeof(VulkanGpuRay)};
-    const VkBufferCopy hitCopy{0, 0, static_cast<VkDeviceSize>(count) * sizeof(VulkanGpuHit)};
     VulkanPushConstants push{static_cast<std::uint32_t>(count), occluded ? 1u : 0u};
     const bool submitted = execute([&](VkCommandBuffer cmd) {
-        VkMemoryBarrier toTransfer{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        toTransfer.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
-        toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 1, &toTransfer, 0, nullptr, 0, nullptr);
-        vkCmdCopyBuffer(cmd, rayStaging_.handle, rays_.handle, 1, &rayCopy);
-
         VkMemoryBarrier toShader{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        toShader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        toShader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+        toShader.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
+        toShader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                              0, 1, &toShader, 0, nullptr, 0, nullptr);
 
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_);
@@ -301,17 +290,10 @@ Status VulkanTracer::trace(const Ray* rays, const float* minDistances, const flo
         vkCmdPushConstants(cmd, pipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
         vkCmdDispatch(cmd, static_cast<std::uint32_t>((count + 63) / 64), 1, 1);
 
-        VkMemoryBarrier fromShader{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        fromShader.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        fromShader.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 1, &fromShader, 0, nullptr, 0, nullptr);
-        vkCmdCopyBuffer(cmd, hits_.handle, hitStaging_.handle, 1, &hitCopy);
-
         VkMemoryBarrier toHost{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        toHost.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
                              0, 1, &toHost, 0, nullptr, 0, nullptr);
     });
     if (!submitted) {
