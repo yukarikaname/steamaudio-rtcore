@@ -328,7 +328,13 @@ Status VulkanTracer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, b
         flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
         flags |= coherent ? VK_MEMORY_PROPERTY_HOST_COHERENT_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
     }
-    const std::uint32_t type = findMemoryType(physical_, requirements.memoryTypeBits, flags);
+    std::uint32_t type = findMemoryType(physical_, requirements.memoryTypeBits, flags);
+    if (type == UINT32_MAX && hostVisible && !coherent) {
+        // No cached host type on this implementation: coherent memory still works, it is just the
+        // write-combined read this path exists to avoid.
+        type = findMemoryType(physical_, requirements.memoryTypeBits,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    }
     if (type == UINT32_MAX) {
         return Status::outOfMemory;
     }
