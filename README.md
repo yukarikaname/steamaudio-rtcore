@@ -144,6 +144,9 @@ synchronous.
 ## Verified on
 
 - **Apple M6, macOS 27.3:** Metal 4 backend, `ctest` passes, benchmark below.
+- **NVIDIA RTX 5060, nvidia-open 615.78.08, SteamOS (Holo), Vulkan 1.4:**
+  `VK_KHR_ray_query` is exposed and `rtcore_test_backend` passes on the Vulkan backend
+  (`vulkan-ray-query`).
 - **Vulkan drivers without `VK_KHR_ray_query`:** the backend returns `nullptr`
   and the test skips with exit code 77.
 - **Ubuntu 24.04, lavapipe (CPU Vulkan):** Vulkan backend passes the full
@@ -196,7 +199,9 @@ result:
 - validation-layer status, if applicable
 
 Radeon Rays 2.0 is built into Steam Audio; results from a Windows/AMD OpenCL
-machine are especially welcome. We publish only numbers that can be reproduced
+machine are especially welcome. SteamOS installs no OpenCL ICD, so the RTX 5060
+above cannot run it until one is added - a Vulkan-capable machine is not
+automatically an OpenCL one. We publish only numbers that can be reproduced
 with the commands below.
 
 Reproduce:
