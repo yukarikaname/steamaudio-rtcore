@@ -67,12 +67,13 @@ private:
     bool createPipeline();
     bool createBuffers(std::size_t maxRays);
 
-    Status createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible, VulkanBuffer& out);
+    Status createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible, VulkanBuffer& out,
+                        bool coherent = true);
     void destroyBuffer(VulkanBuffer& buffer);
     Status ensureCapacity(std::size_t count);
     bool execute(const std::function<void(VkCommandBuffer)>& record);
     Status trace(const Ray* rays, const float* minDistances, const float* maxDistances,
-                 std::size_t count, VulkanGpuHit* outHits, std::uint8_t* occluded);
+                 std::size_t count, std::uint8_t* occluded);
     void updateDescriptors();
 
     VkInstance instance_ = VK_NULL_HANDLE;
@@ -98,8 +99,13 @@ private:
 
     VulkanBuffer vertices_;
     VulkanBuffer indices_;
+    // The shader reads rays and writes hits in device-local memory. The host fills and drains the
+    // staging pair, and the copies run on the transfer engine instead of every warp reaching across
+    // PCIe for its own ray.
     VulkanBuffer rays_;
     VulkanBuffer hits_;
+    VulkanBuffer rayStaging_;
+    VulkanBuffer hitStaging_;
     VulkanBuffer scratch_;
     VulkanBuffer accelStorage_;
     VulkanBuffer instances_;

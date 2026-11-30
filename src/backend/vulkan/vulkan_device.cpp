@@ -287,9 +287,19 @@ bool VulkanTracer::initialize() {
 }
 
 bool VulkanTracer::createBuffers(std::size_t maxRays) {
-    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-    if (createBuffer(static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuRay), usage, true, rays_) != Status::ok ||
-        createBuffer(static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuHit), usage, true, hits_) != Status::ok) {
+    const VkBufferUsageFlags device = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                                      VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                                      VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+                                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    const VkBufferUsageFlags staging = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                                       VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+                                       VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    const VkDeviceSize rayBytes = static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuRay);
+    const VkDeviceSize hitBytes = static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuHit);
+    if (createBuffer(rayBytes, device, false, rays_) != Status::ok ||
+        createBuffer(hitBytes, device, false, hits_) != Status::ok ||
+        createBuffer(rayBytes, staging, true, rayStaging_, false) != Status::ok ||
+        createBuffer(hitBytes, staging, true, hitStaging_, false) != Status::ok) {
         return false;
     }
     capacity_ = maxRays;
@@ -297,7 +307,8 @@ bool VulkanTracer::createBuffers(std::size_t maxRays) {
     return true;
 }
 
-Status VulkanTracer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible, VulkanBuffer& out) {
+Status VulkanTracer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible,
+                                 VulkanBuffer& out, bool coherent) {
     VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bufferInfo.size = std::max<VkDeviceSize>(size, 4);
     bufferInfo.usage = usage;
@@ -308,9 +319,15 @@ Status VulkanTracer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, b
 
     VkMemoryRequirements requirements{};
     vkGetBufferMemoryRequirements(device_, out.handle, &requirements);
-    const VkMemoryPropertyFlags flags = hostVisible
-                                            ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
-                                            : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    // Host-cached memory, not host-coherent: coherent host memory on a discrete GPU is
+    // write-combined, so the CPU reads the hit buffer at a few hundred megabytes a second - which
+    // costs more than the traversal it is reading about. The staging pair is cached instead, and
+    // explicitly flushed and invalidated around the copies.
+    VkMemoryPropertyFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    if (hostVisible) {
+        flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
+        flags |= coherent ? VK_MEMORY_PROPERTY_HOST_COHERENT_BIT : VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+    }
     const std::uint32_t type = findMemoryType(physical_, requirements.memoryTypeBits, flags);
     if (type == UINT32_MAX) {
         return Status::outOfMemory;
@@ -397,6 +414,8 @@ void VulkanTracer::shutdown() {
     }
     destroyBuffer(rays_);
     destroyBuffer(hits_);
+    destroyBuffer(rayStaging_);
+    destroyBuffer(hitStaging_);
     destroyBuffer(vertices_);
     destroyBuffer(indices_);
     destroyBuffer(scratch_);
