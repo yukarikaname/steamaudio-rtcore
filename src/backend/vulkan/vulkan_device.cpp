@@ -88,7 +88,8 @@ bool VulkanTracer::pickDevice() {
         VkPhysicalDeviceVulkan12Features vk12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
         VkPhysicalDeviceAccelerationStructureFeaturesKHR accel{
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
-        VkPhysicalDeviceRayQueryFeaturesKHR rayQuery{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
+        VkPhysicalDeviceRayQueryFeaturesKHR rayQuery{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
         VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         features.pNext = &vk12;
         vk12.pNext = &accel;
@@ -274,7 +275,8 @@ bool VulkanTracer::createPipeline() {
     pipelineInfo.stage.module = module;
     pipelineInfo.stage.pName = "main";
     pipelineInfo.layout = pipelineLayout_;
-    const VkResult result = vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline_);
+    const VkResult result =
+        vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline_);
     vkDestroyShaderModule(device_, module, nullptr);
     return result == VK_SUCCESS;
 }
@@ -289,11 +291,9 @@ bool VulkanTracer::initialize() {
 bool VulkanTracer::createBuffers(std::size_t maxRays) {
     const VkBufferUsageFlags device = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                       VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                                      VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+                                      VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     const VkBufferUsageFlags staging = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                                       VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                                       VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+                                       VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     const VkDeviceSize rayBytes = static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuRay);
     const VkDeviceSize hitBytes = static_cast<VkDeviceSize>(maxRays) * sizeof(VulkanGpuHit);
     if (createBuffer(rayBytes, device, false, rays_) != Status::ok ||
@@ -308,7 +308,7 @@ bool VulkanTracer::createBuffers(std::size_t maxRays) {
 }
 
 Status VulkanTracer::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible,
-                                 VulkanBuffer& out, bool coherent) {
+                                  VulkanBuffer& out, bool coherent) {
     VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bufferInfo.size = std::max<VkDeviceSize>(size, 4);
     bufferInfo.usage = usage;

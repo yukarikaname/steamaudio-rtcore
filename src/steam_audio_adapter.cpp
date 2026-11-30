@@ -50,10 +50,8 @@ SteamAudioScene::~SteamAudioScene() {
     }
 }
 
-std::unique_ptr<SteamAudioScene> SteamAudioScene::create(IPLContext context,
-                                                         IRayTracer& tracer,
-                                                         const SceneDesc& scene,
-                                                         Status* status) {
+std::unique_ptr<SteamAudioScene> SteamAudioScene::create(IPLContext context, IRayTracer& tracer,
+                                                         const SceneDesc& scene, Status* status) {
     if (!context || !scene.meshes || scene.meshCount == 0) {
         if (status) {
             *status = Status::invalidArgument;
@@ -100,11 +98,8 @@ void SteamAudioScene::writeHit(const Hit& hit, IPLHit* out) const {
     }
 }
 
-void IPLCALL SteamAudioScene::closestCallback(const IPLRay* ray,
-                                              IPLfloat32 minDistance,
-                                              IPLfloat32 maxDistance,
-                                              IPLHit* hit,
-                                              void* userData) {
+void IPLCALL SteamAudioScene::closestCallback(const IPLRay* ray, IPLfloat32 minDistance,
+                                              IPLfloat32 maxDistance, IPLHit* hit, void* userData) {
     SteamAudioScene* self = static_cast<SteamAudioScene*>(userData);
     *hit = IPLHit{};
     if (!self || !ray || !validInterval(minDistance, maxDistance)) {
@@ -119,11 +114,8 @@ void IPLCALL SteamAudioScene::closestCallback(const IPLRay* ray,
     self->writeHit(result, hit);
 }
 
-void IPLCALL SteamAudioScene::anyCallback(const IPLRay* ray,
-                                          IPLfloat32 minDistance,
-                                          IPLfloat32 maxDistance,
-                                          IPLuint8* occluded,
-                                          void* userData) {
+void IPLCALL SteamAudioScene::anyCallback(const IPLRay* ray, IPLfloat32 minDistance, IPLfloat32 maxDistance,
+                                          IPLuint8* occluded, void* userData) {
     SteamAudioScene* self = static_cast<SteamAudioScene*>(userData);
     *occluded = 0;
     if (!self || !ray) {
@@ -138,11 +130,9 @@ void IPLCALL SteamAudioScene::anyCallback(const IPLRay* ray,
     self->tracer_.traceAny(&converted, &minDistance, &maxDistance, 1, occluded);
 }
 
-void IPLCALL SteamAudioScene::batchedClosestCallback(IPLint32 numRays,
-                                                     const IPLRay* rays,
+void IPLCALL SteamAudioScene::batchedClosestCallback(IPLint32 numRays, const IPLRay* rays,
                                                      const IPLfloat32* minDistances,
-                                                     const IPLfloat32* maxDistances,
-                                                     IPLHit* hits,
+                                                     const IPLfloat32* maxDistances, IPLHit* hits,
                                                      void* userData) {
     SteamAudioScene* self = static_cast<SteamAudioScene*>(userData);
     if (!self || numRays <= 0) {
@@ -170,11 +160,9 @@ void IPLCALL SteamAudioScene::batchedClosestCallback(IPLint32 numRays,
     }
 }
 
-void IPLCALL SteamAudioScene::batchedAnyCallback(IPLint32 numRays,
-                                                 const IPLRay* rays,
+void IPLCALL SteamAudioScene::batchedAnyCallback(IPLint32 numRays, const IPLRay* rays,
                                                  const IPLfloat32* minDistances,
-                                                 const IPLfloat32* maxDistances,
-                                                 IPLuint8* occluded,
+                                                 const IPLfloat32* maxDistances, IPLuint8* occluded,
                                                  void* userData) {
     SteamAudioScene* self = static_cast<SteamAudioScene*>(userData);
     if (!self || numRays <= 0) {
@@ -187,8 +175,8 @@ void IPLCALL SteamAudioScene::batchedAnyCallback(IPLint32 numRays,
         converted[static_cast<std::size_t>(i)] = toRay(rays[i]);
     }
 
-    self->tracer_.traceAny(converted.data(), minDistances, maxDistances,
-                           static_cast<std::size_t>(numRays), occluded);
+    self->tracer_.traceAny(converted.data(), minDistances, maxDistances, static_cast<std::size_t>(numRays),
+                           occluded);
 
     // Steam Audio's custom hit contract requires invalid intervals to report occlusion.
     for (IPLint32 i = 0; i < numRays; ++i) {

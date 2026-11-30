@@ -43,3 +43,9 @@
 ## Performance Reporting
 - Report the GPU model, OS, scene triangle count, rays per batch and total rays.
 - Never publish numbers from a different machine without labelling them.
+
+## Style
+- `./scripts/format.sh` formats the project's own sources; `--check` is what CI runs.
+- The clang-format version is pinned in `.github/workflows/ci.yml`. Bump the number and
+  reformat in the same commit, or a PR will fail on a brace nobody changed.
+- `external/` is the Steam Audio submodule and is never formatted.

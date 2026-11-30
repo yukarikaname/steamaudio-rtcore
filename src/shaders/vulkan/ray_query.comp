@@ -17,13 +17,18 @@ struct RTHit {
 };
 
 layout(binding = 0) uniform accelerationStructureEXT scene;
-layout(binding = 1, std430) readonly buffer RayBuffer { RTRay rays[]; };
-layout(binding = 2, std430) writeonly buffer HitBuffer { RTHit hits[]; };
+layout(binding = 1, std430) readonly buffer RayBuffer {
+    RTRay rays[];
+};
+layout(binding = 2, std430) writeonly buffer HitBuffer {
+    RTHit hits[];
+};
 
 layout(push_constant) uniform PushConstants {
     uint count;
     uint anyHit;
-} params;
+}
+params;
 
 void main() {
     const uint index = gl_GlobalInvocationID.x;
@@ -40,8 +45,8 @@ void main() {
     if (rayIn.tmax >= rayIn.tmin) {
         const uint flags = (params.anyHit != 0u) ? gl_RayFlagsTerminateOnFirstHitEXT : gl_RayFlagsNoneEXT;
         rayQueryEXT query;
-        rayQueryInitializeEXT(query, scene, flags, 0xFF,
-                              rayIn.origin, rayIn.tmin, rayIn.direction, rayIn.tmax);
+        rayQueryInitializeEXT(query, scene, flags, 0xFF, rayIn.origin, rayIn.tmin, rayIn.direction,
+                              rayIn.tmax);
         while (rayQueryProceedEXT(query)) {
         }
 

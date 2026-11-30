@@ -76,8 +76,9 @@ Status VulkanTracer::build(const SceneDesc& scene) {
         tlas_ = VK_NULL_HANDLE;
     }
 
-    const VkBufferUsageFlags inputUsage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
-                                          VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+    const VkBufferUsageFlags inputUsage =
+        VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
+        VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     if (createBuffer(vertices.size() * sizeof(Vec3), inputUsage, true, vertices_) != Status::ok ||
         createBuffer(indices.size() * sizeof(std::uint32_t), inputUsage, true, indices_) != Status::ok) {
         return Status::outOfMemory;
@@ -109,16 +110,17 @@ Status VulkanTracer::build(const SceneDesc& scene) {
     buildInfo.pGeometries = &geometryInfo;
 
     const std::uint32_t primitiveCount = static_cast<std::uint32_t>(triangles.size());
-    VkAccelerationStructureBuildSizesInfoKHR sizes{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
-    buildSizes_(device_, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
-                &buildInfo, &primitiveCount, &sizes);
+    VkAccelerationStructureBuildSizesInfoKHR sizes{
+        VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
+    buildSizes_(device_, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount,
+                &sizes);
 
-    const VkBufferUsageFlags storageUsage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
-                                            VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+    const VkBufferUsageFlags storageUsage =
+        VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     if (createBuffer(sizes.accelerationStructureSize, storageUsage, false, accelStorage_) != Status::ok ||
         createBuffer(sizes.buildScratchSize,
-                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-                     false, scratch_) != Status::ok) {
+                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, false,
+                     scratch_) != Status::ok) {
         return Status::outOfMemory;
     }
 
@@ -136,7 +138,8 @@ Status VulkanTracer::build(const SceneDesc& scene) {
     addressInfo.accelerationStructure = accel_;
     const VkDeviceAddress blasAddress = getASAddress_(device_, &addressInfo);
 
-    if (createBuffer(sizeof(VkAccelerationStructureInstanceKHR), inputUsage, true, instances_) != Status::ok) {
+    if (createBuffer(sizeof(VkAccelerationStructureInstanceKHR), inputUsage, true, instances_) !=
+        Status::ok) {
         return Status::outOfMemory;
     }
     VkAccelerationStructureInstanceKHR instance{};
@@ -168,13 +171,13 @@ Status VulkanTracer::build(const SceneDesc& scene) {
     const std::uint32_t instanceCount = 1;
     VkAccelerationStructureBuildSizesInfoKHR tlasSizes{
         VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
-    buildSizes_(device_, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
-                &tlasInfo, &instanceCount, &tlasSizes);
+    buildSizes_(device_, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &tlasInfo, &instanceCount,
+                &tlasSizes);
 
     if (createBuffer(tlasSizes.accelerationStructureSize, storageUsage, false, tlasStorage_) != Status::ok ||
         createBuffer(tlasSizes.buildScratchSize,
-                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
-                     false, tlasScratch_) != Status::ok) {
+                     VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, false,
+                     tlasScratch_) != Status::ok) {
         return Status::outOfMemory;
     }
 
@@ -191,29 +194,29 @@ Status VulkanTracer::build(const SceneDesc& scene) {
     buildInfo.scratchData.deviceAddress = scratch_.address;
     VkAccelerationStructureBuildRangeInfoKHR range{};
     range.primitiveCount = primitiveCount;
-    const VkAccelerationStructureBuildRangeInfoKHR* ranges[] = { &range };
+    const VkAccelerationStructureBuildRangeInfoKHR* ranges[] = {&range};
 
     tlasInfo.dstAccelerationStructure = tlas_;
     tlasInfo.scratchData.deviceAddress = tlasScratch_.address;
     VkAccelerationStructureBuildRangeInfoKHR tlasRange{};
     tlasRange.primitiveCount = instanceCount;
-    const VkAccelerationStructureBuildRangeInfoKHR* tlasRanges[] = { &tlasRange };
+    const VkAccelerationStructureBuildRangeInfoKHR* tlasRanges[] = {&tlasRange};
 
     const bool submitted = execute([&](VkCommandBuffer cmd) {
         VkMemoryBarrier toBuild{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         toBuild.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
         toBuild.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT,
-                             VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-                             0, 1, &toBuild, 0, nullptr, 0, nullptr);
+                             VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &toBuild, 0,
+                             nullptr, 0, nullptr);
 
         buildAS_(cmd, 1, &buildInfo, ranges);
         VkMemoryBarrier blasBarrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         blasBarrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
         blasBarrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-                             VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-                             0, 1, &blasBarrier, 0, nullptr, 0, nullptr);
+                             VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &blasBarrier, 0,
+                             nullptr, 0, nullptr);
 
         buildAS_(cmd, 1, &tlasInfo, tlasRanges);
         VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
@@ -273,7 +276,7 @@ Status VulkanTracer::trace(const Ray* rays, const float* minDistances, const flo
     auto* gpuRays = static_cast<VulkanGpuRay*>(rayStaging_.mapped);
     auto* gpuHits = static_cast<VulkanGpuHit*>(hitStaging_.mapped);
     for (std::size_t i = 0; i < count; ++i) {
-        gpuRays[i] = {rays[i].origin.x, rays[i].origin.y, rays[i].origin.z, minDistances[i],
+        gpuRays[i] = {rays[i].origin.x,    rays[i].origin.y,    rays[i].origin.z,    minDistances[i],
                       rays[i].direction.x, rays[i].direction.y, rays[i].direction.z, maxDistances[i]};
         gpuHits[i] = {std::numeric_limits<float>::infinity(), 0xFFFFFFFFu, 0.0f, 0.0f};
     }
@@ -291,34 +294,34 @@ Status VulkanTracer::trace(const Ray* rays, const float* minDistances, const flo
         VkMemoryBarrier toTransfer{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         toTransfer.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
         toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 1, &toTransfer, 0, nullptr, 0, nullptr);
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
+                             &toTransfer, 0, nullptr, 0, nullptr);
         vkCmdCopyBuffer(cmd, rayStaging_.handle, rays_.handle, 1, &rayCopy);
 
         VkMemoryBarrier toShader{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         toShader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         toShader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             0, 1, &toShader, 0, nullptr, 0, nullptr);
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1,
+                             &toShader, 0, nullptr, 0, nullptr);
 
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_,
-                                0, 1, &descriptorSet_, 0, nullptr);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipelineLayout_, 0, 1, &descriptorSet_,
+                                0, nullptr);
         vkCmdPushConstants(cmd, pipelineLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
         vkCmdDispatch(cmd, static_cast<std::uint32_t>((count + 63) / 64), 1, 1);
 
         VkMemoryBarrier fromShader{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         fromShader.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         fromShader.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 1, &fromShader, 0, nullptr, 0, nullptr);
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
+                             &fromShader, 0, nullptr, 0, nullptr);
         vkCmdCopyBuffer(cmd, hits_.handle, hitStaging_.handle, 1, &hitCopy);
 
         VkMemoryBarrier toHost{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
-                             0, 1, &toHost, 0, nullptr, 0, nullptr);
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &toHost,
+                             0, nullptr, 0, nullptr);
     });
     if (!submitted) {
         return Status::deviceError;
@@ -333,7 +336,9 @@ Status VulkanTracer::trace(const Ray* rays, const float* minDistances, const flo
     if (occluded) {
         for (std::size_t i = 0; i < count; ++i) {
             occluded[i] = (maxDistances[i] >= minDistances[i] &&
-                           gpuHits[i].distance < std::numeric_limits<float>::infinity()) ? 1 : 0;
+                           gpuHits[i].distance < std::numeric_limits<float>::infinity())
+                              ? 1
+                              : 0;
         }
     }
     return Status::ok;

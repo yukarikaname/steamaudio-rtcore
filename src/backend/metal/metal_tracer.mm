@@ -55,15 +55,16 @@ Vec3 normalize(const Vec3& v) {
 }
 
 class MetalTracer final : public IRayTracer {
-public:
-    explicit MetalTracer(id<MTLDevice> device)
-        : device_(device) {
+  public:
+    explicit MetalTracer(id<MTLDevice> device) : device_(device) {
         valid_ = initialize();
     }
 
     ~MetalTracer() override = default;
 
-    bool valid() const { return valid_; }
+    bool valid() const {
+        return valid_;
+    }
 
     Status build(const SceneDesc& scene) override {
         if (!valid_) {
@@ -144,9 +145,11 @@ public:
             return Status::unsupported;
         }
 
-        id<MTLAccelerationStructure> accel = [device_ newAccelerationStructureWithSize:sizes.accelerationStructureSize];
-        id<MTLBuffer> scratch = [device_ newBufferWithLength:std::max<NSUInteger>(sizes.buildScratchBufferSize, 16)
-                                                     options:MTLResourceStorageModePrivate];
+        id<MTLAccelerationStructure> accel =
+            [device_ newAccelerationStructureWithSize:sizes.accelerationStructureSize];
+        id<MTLBuffer> scratch =
+            [device_ newBufferWithLength:std::max<NSUInteger>(sizes.buildScratchBufferSize, 16)
+                                 options:MTLResourceStorageModePrivate];
         if (!accel || !scratch) {
             return Status::outOfMemory;
         }
@@ -171,9 +174,9 @@ public:
         [residency_ requestResidency];
 
         if (!encodeAndWait(^(id<MTL4ComputeCommandEncoder> encoder) {
-                [encoder buildAccelerationStructure:accel
-                                        descriptor:descriptor
-                                     scratchBuffer:MTL4BufferRange(scratch.gpuAddress, scratch.length)];
+              [encoder buildAccelerationStructure:accel
+                                       descriptor:descriptor
+                                    scratchBuffer:MTL4BufferRange(scratch.gpuAddress, scratch.length)];
             })) {
             return Status::deviceError;
         }
@@ -229,8 +232,8 @@ public:
         return Status::ok;
     }
 
-    Status traceAny(const Ray* rays, const float* minDistances, const float* maxDistances,
-                    std::size_t count, std::uint8_t* occluded) override {
+    Status traceAny(const Ray* rays, const float* minDistances, const float* maxDistances, std::size_t count,
+                    std::uint8_t* occluded) override {
         if (!rays || !minDistances || !maxDistances || !occluded) {
             return Status::invalidArgument;
         }
@@ -247,9 +250,11 @@ public:
         return status;
     }
 
-    const char* name() const override { return "metal4-ray-query"; }
+    const char* name() const override {
+        return "metal4-ray-query";
+    }
 
-private:
+  private:
     bool initialize() {
         NSError* error = nil;
 
@@ -372,15 +377,15 @@ private:
         [encoder endEncoding];
         [commandBuffer_ endCommandBuffer];
 
-        id<MTL4CommandBuffer> buffers[] = { commandBuffer_ };
+        id<MTL4CommandBuffer> buffers[] = {commandBuffer_};
         [queue_ commit:buffers count:1];
         const std::uint64_t value = ++eventValue_;
         [queue_ signalEvent:event_ value:value];
         return [event_ waitUntilSignaledValue:value timeoutMS:10000];
     }
 
-    Status trace(const Ray* rays, const float* minDistances, const float* maxDistances,
-                 std::size_t count, GpuHit* outHits, std::uint8_t* occluded) {
+    Status trace(const Ray* rays, const float* minDistances, const float* maxDistances, std::size_t count,
+                 GpuHit* outHits, std::uint8_t* occluded) {
         if (!ensureRayCapacity(count)) {
             return Status::outOfMemory;
         }
@@ -388,7 +393,7 @@ private:
         auto* gpuRays = static_cast<GpuRay*>(rays_.contents);
         auto* gpuHits = static_cast<GpuHit*>(hits_.contents);
         for (std::size_t i = 0; i < count; ++i) {
-            gpuRays[i] = {rays[i].origin.x, rays[i].origin.y, rays[i].origin.z, minDistances[i],
+            gpuRays[i] = {rays[i].origin.x,    rays[i].origin.y,    rays[i].origin.z,    minDistances[i],
                           rays[i].direction.x, rays[i].direction.y, rays[i].direction.z, maxDistances[i]};
             gpuHits[i] = {std::numeric_limits<float>::infinity(), 0xFFFFFFFFu, 0.0f, 0.0f};
         }
@@ -398,11 +403,11 @@ private:
         params->anyHit = occluded ? 1u : 0u;
 
         const bool submitted = encodeAndWait(^(id<MTL4ComputeCommandEncoder> encoder) {
-            [encoder setComputePipelineState:pipeline_];
-            [encoder setArgumentTable:argumentTable_];
-            const NSUInteger threadgroup = std::min<NSUInteger>(64, pipeline_.maxTotalThreadsPerThreadgroup);
-            [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
-                threadsPerThreadgroup:MTLSizeMake(threadgroup, 1, 1)];
+          [encoder setComputePipelineState:pipeline_];
+          [encoder setArgumentTable:argumentTable_];
+          const NSUInteger threadgroup = std::min<NSUInteger>(64, pipeline_.maxTotalThreadsPerThreadgroup);
+          [encoder dispatchThreads:MTLSizeMake(count, 1, 1)
+              threadsPerThreadgroup:MTLSizeMake(threadgroup, 1, 1)];
         });
         if (!submitted) {
             return Status::deviceError;

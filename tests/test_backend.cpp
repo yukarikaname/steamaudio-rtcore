@@ -12,12 +12,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(condition)                                                                  \
-    do {                                                                                  \
-        if (!(condition)) {                                                               \
-            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition);     \
-            ++g_failures;                                                                 \
-        }                                                                                 \
+#define CHECK(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
+            ++g_failures;                                                                                    \
+        }                                                                                                    \
     } while (0)
 
 void testBackend(rtcore::IRayTracer& tracer) {
@@ -27,11 +27,11 @@ void testBackend(rtcore::IRayTracer& tracer) {
 
     const float inf = std::numeric_limits<float>::infinity();
     rtcore::Ray rays[5] = {
-        {{0.5f, 0.0f, 5.0f}, {0.0f, 0.0f, -1.0f}},  // hits triangle 0
-        {{0.5f, 0.0f, -5.0f}, {0.0f, 0.0f, 1.0f}},  // hits the back face
+        {{0.5f, 0.0f, 5.0f}, {0.0f, 0.0f, -1.0f}},   // hits triangle 0
+        {{0.5f, 0.0f, -5.0f}, {0.0f, 0.0f, 1.0f}},   // hits the back face
         {{10.0f, 10.0f, 5.0f}, {0.0f, 0.0f, -1.0f}}, // misses
-        {{0.5f, 0.0f, 5.0f}, {0.0f, 0.0f, -1.0f}},  // clipped by tmax
-        {{0.5f, 0.0f, 5.0f}, {0.0f, 0.0f, -1.0f}},  // clipped by tmin
+        {{0.5f, 0.0f, 5.0f}, {0.0f, 0.0f, -1.0f}},   // clipped by tmax
+        {{0.5f, 0.0f, 5.0f}, {0.0f, 0.0f, -1.0f}},   // clipped by tmin
     };
     const float minDistances[5] = {0.0f, 0.0f, 0.0f, 0.0f, 6.0f};
     const float maxDistances[5] = {100.0f, 100.0f, 100.0f, 4.0f, 100.0f};
@@ -71,8 +71,8 @@ void testBackend(rtcore::IRayTracer& tracer) {
         const float y = -1.9f + 3.8f * static_cast<float>(i / 64) / 63.0f;
         batch[i] = {{x, y, 5.0f}, {0.0f, 0.0f, -1.0f}};
     }
-    CHECK(tracer.traceClosest(batch.data(), batchMin.data(), batchMax.data(),
-                              batch.size(), batchHits.data()) == rtcore::Status::ok);
+    CHECK(tracer.traceClosest(batch.data(), batchMin.data(), batchMax.data(), batch.size(),
+                              batchHits.data()) == rtcore::Status::ok);
     std::size_t hitCount = 0;
     for (const auto& hit : batchHits) {
         if (hit.distance < inf) {

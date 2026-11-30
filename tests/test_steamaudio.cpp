@@ -10,19 +10,19 @@
 
 namespace {
 
-constexpr IPLSimulationFlags kSimFlags = static_cast<IPLSimulationFlags>(
-    IPL_SIMULATIONFLAGS_DIRECT | IPL_SIMULATIONFLAGS_REFLECTIONS);
+constexpr IPLSimulationFlags kSimFlags =
+    static_cast<IPLSimulationFlags>(IPL_SIMULATIONFLAGS_DIRECT | IPL_SIMULATIONFLAGS_REFLECTIONS);
 constexpr IPLDirectSimulationFlags kDirectFlags = static_cast<IPLDirectSimulationFlags>(
     IPL_DIRECTSIMULATIONFLAGS_OCCLUSION | IPL_DIRECTSIMULATIONFLAGS_TRANSMISSION);
 
 int g_failures = 0;
 
-#define CHECK(condition)                                                                  \
-    do {                                                                                  \
-        if (!(condition)) {                                                               \
-            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition);     \
-            ++g_failures;                                                                 \
-        }                                                                                 \
+#define CHECK(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition);                        \
+            ++g_failures;                                                                                    \
+        }                                                                                                    \
     } while (0)
 
 struct Context {

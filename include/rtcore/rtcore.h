@@ -74,23 +74,17 @@ const char* toString(Status status);
 
 // Batched, synchronous ray tracer. Implementations may serialize concurrent calls.
 class IRayTracer {
-public:
+  public:
     virtual ~IRayTracer() = default;
 
     virtual Status build(const SceneDesc& scene) = 0;
 
     // maxDistances[i] < minDistances[i] means the ray must be ignored.
-    virtual Status traceClosest(const Ray* rays,
-                                const float* minDistances,
-                                const float* maxDistances,
-                                std::size_t count,
-                                Hit* hits) = 0;
+    virtual Status traceClosest(const Ray* rays, const float* minDistances, const float* maxDistances,
+                                std::size_t count, Hit* hits) = 0;
 
-    virtual Status traceAny(const Ray* rays,
-                            const float* minDistances,
-                            const float* maxDistances,
-                            std::size_t count,
-                            std::uint8_t* occluded) = 0;
+    virtual Status traceAny(const Ray* rays, const float* minDistances, const float* maxDistances,
+                            std::size_t count, std::uint8_t* occluded) = 0;
 
     virtual const char* name() const = 0;
 };

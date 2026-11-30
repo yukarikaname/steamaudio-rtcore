@@ -2,7 +2,6 @@
 // This is a benchmark-only baseline, not an rtcore backend.
 #include <embree4/rtcore.h>
 
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -57,11 +56,10 @@ RTCScene buildScene(RTCDevice device, const SceneData& data) {
     RTCGeometry geometry = rtcNewGeometry(device, RTC_GEOMETRY_TYPE_TRIANGLE);
 
     auto* vertices = static_cast<float*>(rtcSetNewGeometryBuffer(
-        geometry, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, 3 * sizeof(float),
-        data.vertices.size() / 3));
-    auto* indices = static_cast<std::uint32_t*>(rtcSetNewGeometryBuffer(
-        geometry, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT3, 3 * sizeof(std::uint32_t),
-        data.indices.size() / 3));
+        geometry, RTC_BUFFER_TYPE_VERTEX, 0, RTC_FORMAT_FLOAT3, 3 * sizeof(float), data.vertices.size() / 3));
+    auto* indices = static_cast<std::uint32_t*>(
+        rtcSetNewGeometryBuffer(geometry, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT3,
+                                3 * sizeof(std::uint32_t), data.indices.size() / 3));
     std::memcpy(vertices, data.vertices.data(), data.vertices.size() * sizeof(float));
     std::memcpy(indices, data.indices.data(), data.indices.size() * sizeof(std::uint32_t));
 
@@ -202,8 +200,7 @@ int main(int argc, char** argv) {
         }
         const double mean = total / static_cast<double>(iterations);
         std::printf("%s: best %.2f Mrays/s, mean %.2f Mrays/s (%d iterations)\n",
-                    anyHit ? "any-hit" : "closest-hit",
-                    static_cast<double>(totalRays) / best / 1.0e6,
+                    anyHit ? "any-hit" : "closest-hit", static_cast<double>(totalRays) / best / 1.0e6,
                     static_cast<double>(totalRays) / mean / 1.0e6, iterations);
     };
 

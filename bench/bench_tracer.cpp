@@ -14,8 +14,7 @@
 namespace {
 
 rtcore::Status buildGrid(int grid, std::vector<rtcore::Vec3>& vertices,
-                         std::vector<rtcore::Triangle>& triangles,
-                         std::vector<rtcore::Material>& materials,
+                         std::vector<rtcore::Triangle>& triangles, std::vector<rtcore::Material>& materials,
                          rtcore::Mesh& mesh, rtcore::SceneDesc& scene) {
     vertices.clear();
     triangles.clear();
@@ -124,12 +123,14 @@ int main(int argc, char** argv) {
         while (processed < totalRays) {
             const std::size_t count = std::min(batchSize, totalRays - processed);
             if (anyHit) {
-                tracer->traceAny(rays.data(), minDistances.data(), maxDistances.data(), count, occluded.data());
+                tracer->traceAny(rays.data(), minDistances.data(), maxDistances.data(), count,
+                                 occluded.data());
                 for (std::size_t i = 0; i < count; ++i) {
                     checksum += occluded[i];
                 }
             } else {
-                tracer->traceClosest(rays.data(), minDistances.data(), maxDistances.data(), count, hits.data());
+                tracer->traceClosest(rays.data(), minDistances.data(), maxDistances.data(), count,
+                                     hits.data());
                 for (std::size_t i = 0; i < count; ++i) {
                     checksum += hits[i].distance < 1000.0f ? hits[i].distance : 0.0f;
                 }
@@ -153,8 +154,7 @@ int main(int argc, char** argv) {
         }
         const double mean = total / static_cast<double>(iterations);
         std::printf("%s: best %.2f Mrays/s, mean %.2f Mrays/s (%d iterations)\n",
-                    anyHit ? "any-hit" : "closest-hit",
-                    static_cast<double>(totalRays) / best / 1.0e6,
+                    anyHit ? "any-hit" : "closest-hit", static_cast<double>(totalRays) / best / 1.0e6,
                     static_cast<double>(totalRays) / mean / 1.0e6, iterations);
     };
 

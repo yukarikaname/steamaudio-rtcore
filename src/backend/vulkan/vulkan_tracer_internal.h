@@ -43,20 +43,24 @@ struct VulkanBuffer {
 };
 
 class VulkanTracer final : public IRayTracer {
-public:
+  public:
     VulkanTracer();
     ~VulkanTracer() override;
 
-    bool valid() const { return valid_; }
+    bool valid() const {
+        return valid_;
+    }
 
     Status build(const SceneDesc& scene) override;
     Status traceClosest(const Ray* rays, const float* minDistances, const float* maxDistances,
                         std::size_t count, Hit* hits) override;
-    Status traceAny(const Ray* rays, const float* minDistances, const float* maxDistances,
-                    std::size_t count, std::uint8_t* occluded) override;
-    const char* name() const override { return "vulkan-ray-query"; }
+    Status traceAny(const Ray* rays, const float* minDistances, const float* maxDistances, std::size_t count,
+                    std::uint8_t* occluded) override;
+    const char* name() const override {
+        return "vulkan-ray-query";
+    }
 
-private:
+  private:
     bool initialize();
     void shutdown();
 
@@ -72,8 +76,8 @@ private:
     void destroyBuffer(VulkanBuffer& buffer);
     Status ensureCapacity(std::size_t count);
     bool execute(const std::function<void(VkCommandBuffer)>& record);
-    Status trace(const Ray* rays, const float* minDistances, const float* maxDistances,
-                 std::size_t count, std::uint8_t* occluded);
+    Status trace(const Ray* rays, const float* minDistances, const float* maxDistances, std::size_t count,
+                 std::uint8_t* occluded);
     void updateDescriptors();
 
     VkInstance instance_ = VK_NULL_HANDLE;
