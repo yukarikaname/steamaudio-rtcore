@@ -166,13 +166,14 @@ Steam Audio callback path; Embree numbers are CPU traversal only.
 
 Scene: 131,072 triangles (flat grid), 1,048,576 rays, all rays aimed at the
 grid. Best of 7 iterations after a warm-up; the mean is a few percent lower.
-The Vulkan rows are the median of five such runs.
+The Metal and Vulkan rows are the median of five such runs, because both
+machines vary at the run-to-run level.
 
 | Backend | Hardware | Ray batch | Closest hit | Any hit |
 |---|---|---|---:|---:|
-| Metal 4 ray query | Apple M6 GPU | 4,096 | 20.5 Mrays/s | 29.5 Mrays/s |
-| Metal 4 ray query | Apple M6 GPU | 65,536 | 137.8 Mrays/s | 190.0 Mrays/s |
-| Metal 4 ray query | Apple M6 GPU | 1,048,576 | 157.1 Mrays/s | 266.2 Mrays/s |
+| Metal 4 ray query | Apple M6 GPU | 4,096 | 31.7 Mrays/s | 33.1 Mrays/s |
+| Metal 4 ray query | Apple M6 GPU | 65,536 | 153.8 Mrays/s | 181.9 Mrays/s |
+| Metal 4 ray query | Apple M6 GPU | 1,048,576 | 230.4 Mrays/s | 349.4 Mrays/s |
 | Embree 4.5 (CPU reference, not a backend) | Apple M6 CPU, 12 threads | 1,048,576 | 86.7 Mrays/s | 102.9 Mrays/s |
 | Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 4,096 | 56.7 Mrays/s | 68.1 Mrays/s |
 | Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 65,536 | 109.3 Mrays/s | 146.5 Mrays/s |
