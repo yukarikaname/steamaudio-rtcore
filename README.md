@@ -166,8 +166,7 @@ Steam Audio callback path; Embree numbers are CPU traversal only.
 
 Scene: 131,072 triangles (flat grid), 1,048,576 rays, all rays aimed at the
 grid. Best of 7 iterations after a warm-up; the mean is a few percent lower.
-The Vulkan rows are the median of five such runs, because that machine is
-bimodal at the run-to-run level (see the notes).
+The Vulkan rows are the median of five such runs.
 
 | Backend | Hardware | Ray batch | Closest hit | Any hit |
 |---|---|---|---:|---:|
@@ -175,9 +174,9 @@ bimodal at the run-to-run level (see the notes).
 | Metal 4 ray query | Apple M6 GPU | 65,536 | 137.8 Mrays/s | 190.0 Mrays/s |
 | Metal 4 ray query | Apple M6 GPU | 1,048,576 | 157.1 Mrays/s | 266.2 Mrays/s |
 | Embree 4.5 (CPU reference, not a backend) | Apple M6 CPU, 12 threads | 1,048,576 | 86.7 Mrays/s | 102.9 Mrays/s |
-| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 4,096 | 13.9 Mrays/s | 7.5 Mrays/s |
-| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 65,536 | 15.5 Mrays/s | 7.9 Mrays/s |
-| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 1,048,576 | 15.2 Mrays/s | 8.2 Mrays/s |
+| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 4,096 | 56.7 Mrays/s | 68.1 Mrays/s |
+| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 65,536 | 109.3 Mrays/s | 146.5 Mrays/s |
+| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 1,048,576 | 86.3 Mrays/s | 122.9 Mrays/s |
 
 Method notes:
 
@@ -186,25 +185,20 @@ Method notes:
 - Embree is **not** an rtcore backend. It is the fastest CPU option available on
   M6 and serves only as a reference point. It uses `rtcIntersect1` /
   `rtcOccluded1` across 12 threads.
-- Any-hit is faster than closest-hit on Metal because traversal can terminate at
-  the first intersection. On the Vulkan machine it is slower, which is the
-  first sign that these rows are not measuring traversal: see the note below.
-- A variant that moved rays and hits from host-visible memory to device-local
-  memory with a mapped staging pair was built, measured, and reverted. Five
-  rounds of the two binaries interleaved on the same machine gave 13.5 vs 13.9
-  Mrays/s at 4K, 15.3 vs 15.5 at 64K and 14.9 vs 15.2 at one million: the copies
-  buy nothing when the path is already bound by the transfer before the shader
-  sees a ray.
-- The Vulkan binary is bimodal. In two rounds of five it reached about 24
-  Mrays/s at the 64K and 1M batches with no code change; the other rounds sat
-  near 15. The medians above are central values, not ceilings.
-- The Vulkan path is transfer-bound, not traversal-bound. Moving from 8,192 to
-  524,288 triangles changes closest-hit by less than 7%, the GPU sits at 0%
-  utilisation and 32 W of a 155 W cap while a run streams about 800 MB/s
-  host-to-device, and any-hit - which should stop at the first intersection -
-  is not faster. The numbers are the real cost of the synchronous callback
-  contract, at 48 bytes of traffic per ray; they are not what the RT cores can
-  do, and a benchmark that generates its rays on the device would show that.
+- Any-hit terminates at the first intersection, so it is faster than closest-hit
+  on both backends; on Vulkan at a 64K batch it reaches 146.5 against 109.3.
+- The Vulkan rows are about four times the same binary before the readback fix,
+  which were 13.9, 15.5 and 15.2 Mrays/s. The cheap thing was not the traversal:
+  the old path copied hits out of host-visible memory, which is write-combined
+  on a discrete GPU, and allocated a 16 MB vector per call. The staging pair is
+  host-cached now and the conversion writes the caller's array directly.
+- Measured breakdown for a million rays on the current path: 2.5 ms to fill the
+  staging buffer, 2.6 ms for the dispatch and fence, about 12 ms for the whole
+  call. The dispatch alone is therefore good for about 380 Mrays/s, and what
+  these rows still measure is the synchronous contract - the per-ray conversion
+  into the 48-byte hit struct is now the largest piece.
+- The old binary was bimodal at 15 vs 24 Mrays/s with no code difference. That
+  was the CPU reading write-combined memory, and it is gone with the readback.
 
 ### Test data wanted
 
