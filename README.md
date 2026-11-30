@@ -173,9 +173,12 @@ grid. Best of 7 iterations after a warm-up; the mean is a few percent lower.
 | Metal 4 ray query | Apple M6 GPU | 65,536 | 137.8 Mrays/s | 190.0 Mrays/s |
 | Metal 4 ray query | Apple M6 GPU | 1,048,576 | 157.1 Mrays/s | 266.2 Mrays/s |
 | Embree 4.5 (CPU reference, not a backend) | Apple M6 CPU, 12 threads | 1,048,576 | 86.7 Mrays/s | 102.9 Mrays/s |
-| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 4,096 | 21.4 Mrays/s | 7.8 Mrays/s |
-| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 65,536 | 15.7 Mrays/s | 8.2 Mrays/s |
-| Vulkan ray query | RTX 5060, nvidia-open 615.78.08 | 1,048,576 | 15.0 Mrays/s | 8.2 Mrays/s |
+| Vulkan ray query (host-visible) | RTX 5060, nvidia-open 615.78.08 | 4,096 | 21.4 Mrays/s | 7.8 Mrays/s |
+| Vulkan ray query (host-visible) | RTX 5060, nvidia-open 615.78.08 | 65,536 | 15.7 Mrays/s | 8.2 Mrays/s |
+| Vulkan ray query (host-visible) | RTX 5060, nvidia-open 615.78.08 | 1,048,576 | 15.0 Mrays/s | 8.2 Mrays/s |
+| Vulkan ray query (staged) | RTX 5060, nvidia-open 615.78.08 | 4,096 | 19.6 Mrays/s | 7.5 Mrays/s |
+| Vulkan ray query (staged) | RTX 5060, nvidia-open 615.78.08 | 65,536 | 23.8 Mrays/s | 8.2 Mrays/s |
+| Vulkan ray query (staged) | RTX 5060, nvidia-open 615.78.08 | 1,048,576 | 22.7 Mrays/s | 8.2 Mrays/s |
 
 Method notes:
 
@@ -187,12 +190,18 @@ Method notes:
 - Any-hit is faster than closest-hit on Metal because traversal can terminate at
   the first intersection. On the Vulkan machine it is slower, which is the
   first sign that these rows are not measuring traversal: see the note below.
-- The Vulkan rows do not improve with batch size, and moving from 8,192 to
-  524,288 triangles changes closest-hit by less than 7%. The GPU sits at 41%
-  utilisation and 31 W of a 155 W cap while they run. That is a path bound by
-  the rays and hits crossing host-visible memory - 48 bytes per ray - and not by
-  the RT cores. The numbers are the real cost of the synchronous callback path
-  as the backend is written today; they are not what the hardware can do.
+- The two Vulkan variants are the same binary before and after rays and hits
+  moved to device-local memory: host-visible had the shader read and write the
+  batch across PCIe, staged copies it through a mapped pair on the transfer
+  engine. Staging wins at 64K and above and loses a little at 4K, where the
+  extra copy is not amortised.
+- Both Vulkan variants are transfer-bound, not traversal-bound. Moving from
+  8,192 to 524,288 triangles changes closest-hit by less than 7%, the GPU sits
+  at 0% utilisation and 32 W of a 155 W cap while a run streams about 800 MB/s
+  host-to-device, and any-hit - which should stop at the first intersection -
+  is not faster. The numbers are the real cost of the synchronous callback
+  contract, at 48 bytes of traffic per ray; they are not what the RT cores can
+  do, and a benchmark that generates its rays on the device would show that.
 
 ### Test data wanted
 
