@@ -206,12 +206,14 @@ class MetalTracer final : public IRayTracer {
             return Status::ok;
         }
 
-        std::vector<GpuHit> gpuHits(count);
-        Status status = trace(rays, minDistances, maxDistances, count, gpuHits.data(), nullptr);
+        Status status = trace(rays, minDistances, maxDistances, count, nullptr);
         if (status != Status::ok) {
             return status;
         }
 
+        // The hits are in the shared buffer the shader wrote; converting straight out of it skips
+        // a per-call allocation and copy of the whole batch.
+        const auto* gpuHits = static_cast<const GpuHit*>(hits_.contents);
         for (std::size_t i = 0; i < count; ++i) {
             const GpuHit& gpu = gpuHits[i];
             Hit& out = hits[i];
@@ -245,9 +247,7 @@ class MetalTracer final : public IRayTracer {
             return Status::ok;
         }
 
-        std::vector<GpuHit> gpuHits(count);
-        Status status = trace(rays, minDistances, maxDistances, count, gpuHits.data(), occluded);
-        return status;
+        return trace(rays, minDistances, maxDistances, count, occluded);
     }
 
     const char* name() const override {
@@ -385,7 +385,7 @@ class MetalTracer final : public IRayTracer {
     }
 
     Status trace(const Ray* rays, const float* minDistances, const float* maxDistances, std::size_t count,
-                 GpuHit* outHits, std::uint8_t* occluded) {
+                 std::uint8_t* occluded) {
         if (!ensureRayCapacity(count)) {
             return Status::outOfMemory;
         }
@@ -422,8 +422,6 @@ class MetalTracer final : public IRayTracer {
                                   ? 1
                                   : 0;
             }
-        } else {
-            std::memcpy(outHits, gpuHits, count * sizeof(GpuHit));
         }
         return Status::ok;
     }
