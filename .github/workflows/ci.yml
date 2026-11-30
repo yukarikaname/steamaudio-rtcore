@@ -77,3 +77,21 @@ jobs:
           export VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)"
           export VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
           ctest --test-dir build/linux --output-on-failure
+
+  format:
+    name: clang-format 21.1.8
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The version is pinned on purpose: a formatter update reformats files, and that belongs in a
+      # commit that bumps this number, not in a red build after a package update.
+      - name: Install clang-format
+        run: pip install clang-format==21.1.8
+
+      - name: Check formatting
+        run: ./scripts/format.sh --check
